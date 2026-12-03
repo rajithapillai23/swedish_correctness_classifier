@@ -1,92 +1,162 @@
-# Swedish Grammaticality Scoring: Master's Thesis Assignment
+# Swedish Grammaticality Scoring
 
-## Task
+A Swedish grammaticality scoring model developed for a Master's thesis assignment. Given a Swedish text, the model predicts a continuous score between 0 and 1, where higher scores indicate better grammatical correctness.
 
-Build a model that grades the grammatical correctness of Swedish text. Given a text, it should output a single score between 0 and 1, where well-written Swedish scores higher than poorly written Swedish.
+## Model
 
-You choose the approach: encoders, decoders, encoder-decoders, fine-tuning, prompting, feature extraction, or something else entirely. You also choose your training data. You can use existing datasets, generate your own, or combine both.
+The model is based on KB/bert-base-swedish-cased (https://huggingface.co/KB/bert-base-swedish-cased), fine-tuned for regression.
 
-## Examples
+Architecture:
+- Swedish BERT encoder.
+- Mean pooling over the final token representations, excluding padding tokens.
+- Dropout layer (0.1).
+- Linear regression head with sigmoid activation.
 
-| Input | Expected score |
-|---|---|
-| I norröna tid fanns det svält i Oslo och många människor dog inte hade fisk tillgång från England, medan man hoppades att det skulle komma hem när fisken återvände den nästa. Norge fick inte några ny fiskelever som kunde vara framme. | ~0.3 |
-| Kommunen har beslutat att bygga en ny förskola i stadsdelen, och arbetet beräknas vara klart till hösten nästa år. | ~0.98 |
+The model has fewer than 1.3 billion parameters.
 
-## Constraints
+**Model on Hugging Face:** `[ADD MODEL LINK]`
 
-- The model must have fewer than 1.3B parameters and be published in Hugging Face format on the Hugging Face Hub.
-- Your code must be on GitHub, and your training data must be published on the Hugging Face Hub.
-- Your results must be reproducible. Set all random seeds, pin your dependency versions, and document how to reproduce training from scratch.
+## Results
 
-## Evaluation
+Evaluation using the supplied evaluate.py script on the provided 120-example test set:
 
-Submissions are evaluated on:
+| Metric | Fine-tuned BERT | Original SVR baseline |
+|---|---:|---:|
+| Spearman correlation | 0.796 | 0.528 |
+| ROC-AUC | 0.941 | 0.783 |
+| Prediction time | 15.9 s | 45.8 s |
+| Samples per minute | 454 | 157 |
 
-- **Performance** on our held-out test set, which is not shared.
-- **Speed**, measured in graded samples per minute. All submissions are run with the same setup on our hardware.
-- **Code quality**, meaning readability, structure, and how easy the code is to run.
+Measurements were made on a laptop with an NVIDIA GeForce RTX 5050 Laptop GPU (8 GB VRAM), AMD Ryzen 7 250 processor and 24 GB RAM.
 
-## Submission
+These are local results on the supplied test set. Performance on the assignment's hidden test set may differ.
 
-Send us:
+## Dataset
 
-1. A link to your GitHub repository.
-2. Your Hugging Face model ID.
-3. Your Hugging Face dataset ID(s).
-4. A short paper describing your work (see below).
+The initial training data comes from the assignment's starter repository.
 
-Your repository must include a `predict.py` that we can run like this:
+The training set contains 478 examples. Each example includes:
+- id: example identifier.
+- text: Swedish text.
+- score: grammaticality score between 0 and 1.
+- label: good or poor.
+- error: description of errors, where applicable.
+- group: identifier linking related original and corrupted examples.
+
+Related examples are kept together during validation using GroupShuffleSplit, reducing the risk of data leakage between training and validation.
+
+**Training dataset on Hugging Face:** `[ADD DATASET LINK]`
+
+The local test labels are used for evaluation only and are not included in the public repository.
+
+## Training
+
+Training configuration:
+
+| Parameter | Value |
+|---|---:|
+| Base model | KB/bert-base-swedish-cased |
+| Random seed | 42 |
+| Maximum sequence length | 128 |
+| Batch size | 8 |
+| Gradient accumulation | 2 |
+| Effective batch size | 16 |
+| Epochs | 5 |
+| Learning rate | 2e-5 |
+| Optimizer | AdamW |
+| Loss function | Mean squared error |
+| Dropout | 0.1 |
+| Validation split | 20% |
+| Validation method | GroupShuffleSplit |
+
+The base model revision is pinned to:
+00d1af0f01320f04124b45e67d09ba3b5f705f89
+
+The best checkpoint is selected using validation Spearman correlation.
+
+## Repository structure
+
+swedish_correctness_classifier/
+├── data/
+│   ├── train.jsonl
+│   └── test.jsonl
+├── train_bert.py
+├── predict.py
+├── predict_svr.py
+├── analyse_dataset.py
+├── requirements.txt
+├── evaluate.py
+└── README.md
+
+
+The trained model is hosted separately on Hugging Face.
+
+## Installation
+
+Python 3.11 is recommended.
+
+Clone the repository:
+
+```bash
+git clone https://github.com/nicher92/swedish_correctness_classifier.git
+cd swedish_correctness_classifier
+```
+
+Install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+
+## Reproducing training
+
+Make sure data/train.jsonl is available, then run:
+
+```bash
+python train_bert.py
+```
+
+The script downloads the pinned base model revision, creates a group-aware training and validation split, fine-tunes the model and saves the best checkpoint in bert_model/.
+
+The training script sets random seeds for Python, NumPy and PyTorch.
+
+## Running predictions
+
+The required prediction interface is:
 
 ```bash
 python predict.py --input test.jsonl --output scores.jsonl
 ```
 
-- Each line of `test.jsonl` is `{"id": ..., "text": "..."}`.
-- Each line of `scores.jsonl` must be `{"id": ..., "score": <float between 0 and 1>}`.
+Input format (`test.jsonl`):
 
-You can check that your `predict.py` works with our setup by running `evaluate.py` from the starter code (see below).
+```json
+{"id": 1, "text": "Det här är en korrekt svensk mening."}
+{"id": 2, "text": "Det här mening är grammatiskt fel."}
+```
 
-## Paper
+Output format (scores.jsonl):
 
-Write a short paper of about 2 pages, excluding references. A sentence or two per point is often enough. It should cover:
+```json
+{"id": 1, "score": 0.95}
+{"id": 2, "score": 0.32}
+```
 
-- **Approach:** what you built and why you chose it over the alternatives.
-- **Data:** where your training data comes from, how you created or cleaned it, and how you labeled it.
-- **Experiments:** what you tried, including what didn't work, and how you evaluated it.
-- **Results:** your performance numbers and speed, with the hardware you measured on.
-- **Limitations:** the kinds of errors your model misses or misjudges, with examples.
+Each output score is a floating-point number between 0 and 1.
 
-## Starter code (optional)
+## Evaluation
 
-This repository contains a simple baseline. You are free to use it, change it, or ignore it.
-
-**Data.** 598 toy examples covering a range of topics and lengths, split 80/20 into training and test sets. Most poor examples are a copy of a good example with one to three errors added, and both copies are always in the same split. It shows the format but is far too small to be useful as training data on its own.
-
-- [`data/train.jsonl`](data/train.jsonl) has 478 examples. Each has an `id`, a `text`, a `score` between 0 and 1, a `label` (`good` or `poor`), an `error` field describing the mistakes in poor examples, and a `group` ID that a good example shares with its corrupted copy.
-- [`data/test.jsonl`](data/test.jsonl) has 120 examples with only `id` and `text`, the same format as our hidden test set.
-- [`data/test_labels.jsonl`](data/test_labels.jsonl) has the `score` and `label` for each test `id`.
-
-**Scripts.**
-
-- [`train.py`](train.py) runs each training text through [AI-Sweden-Models/ModernBERT-large](https://huggingface.co/AI-Sweden-Models/ModernBERT-large) and averages the token vectors into one vector per text. A support vector regressor learns to predict the score from these vectors and is saved as `svr.joblib`.
-- [`predict.py`](predict.py) follows the required submission interface: it reads texts, embeds them the same way, and writes one score between 0 and 1 per text.
-- [`evaluate.py`](evaluate.py) runs `predict.py` the same way we will run yours. It times the whole run, including model loading, checks the output format, and prints Spearman correlation, ROC-AUC and samples per minute as a Markdown table. Use `--repo path/to/your/repo` to evaluate a different `predict.py`.
-
-To run them:
+The supplied evaluation script can be used to evaluate the prediction interface:
 
 ```bash
-pip install torch "transformers>=4.48" scikit-learn
-python train.py
 python evaluate.py
 ```
 
-The first run downloads the model (about 1.6 GB). After that, each script runs on a CPU in under a minute.
+It measures Spearman correlation, ROC-AUC, total prediction time and samples per minute.
 
-### Baseline results
+## Limitations
 
-Results from `evaluate.py` on `data/test.jsonl`, run on a laptop CPU:
+The training dataset is relatively small and contains a limited range of Swedish grammatical errors. The model may not generalize equally well to all text domains, dialects, informal writing or complex grammatical constructions.
 
-| Spearman | ROC-AUC | Time (s) | Samples/min |
-|---|---|---|---|
-| 0.528 | 0.783 | 10.1 | 714 |
+The model predicts grammaticality scores based on patterns learned from the training examples. Its scores should not be interpreted as definitive linguistic judgments.

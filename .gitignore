@@ -1,2 +1,26 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local model files
+bert_model/
+*.joblib
+
+# Prediction outputs
 scores.jsonl
-svr.joblib
+bert_scores.jsonl
+final_scores.jsonl
+
+# Local editor settings
+.vscode/
+
+# System files
+.DS_Store
+Thumbs.db
