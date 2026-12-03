@@ -24,3 +24,14 @@ final_scores.jsonl
 # System files
 .DS_Store
 Thumbs.db
+
+# Downloaded model files
+downloaded_model/
+
+# Local evaluation data and outputs
+data/test_labels.jsonl
+hf_download_test.jsonl
+hf_test_scores.jsonl
+
+# Hugging Face dataset staging folder
+hf_dataset/

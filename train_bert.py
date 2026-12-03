@@ -43,7 +43,13 @@ set_seed(SEED)
 random.seed(SEED)
 np.random.seed(SEED)
 torch.manual_seed(SEED)
+torch.backends.cudnn.benchmark = False
+torch.backends.cudnn.deterministic = True
 
+try:
+    torch.use_deterministic_algorithms(True, warn_only=True)
+except TypeError:
+    torch.use_deterministic_algorithms(True)
 if torch.cuda.is_available():
     torch.cuda.manual_seed_all(SEED)
 
@@ -266,11 +272,20 @@ for epoch in range(EPOCHS):
         ):
             predictions = model(input_ids, attention_mask)
             loss = loss_function(predictions, targets)
-            loss = loss / GRADIENT_ACCUMULATION
+            
 
-        scaler.scale(loss).backward()
+        group_start = (
+            step // GRADIENT_ACCUMULATION
+        ) * GRADIENT_ACCUMULATION
 
-        total_loss += loss.item() * GRADIENT_ACCUMULATION
+        group_size = min(
+            GRADIENT_ACCUMULATION,
+            len(train_loader) - group_start
+        )
+
+        scaler.scale(loss / group_size).backward()
+
+        total_loss += loss.item()
 
         if (
             (step + 1) % GRADIENT_ACCUMULATION == 0
@@ -334,7 +349,14 @@ with open(OUTPUT_DIR / "config.json", "w", encoding="utf-8") as f:
             "seed": SEED,
             "validation_split": 0.2,
             "validation_strategy": "GroupShuffleSplit",
-            "dropout": 0.1
+            "dropout": 0.1,
+            "best_validation_spearman": float(best_spearman),
+            "training_examples": len(train_idx),
+            "validation_examples": len(val_idx),
+            "optimizer": "AdamW",
+            "loss_function": "MSELoss",
+            "device_used": str(DEVICE),
+            "mixed_precision": USE_AMP
         },
         f,
         indent=2
