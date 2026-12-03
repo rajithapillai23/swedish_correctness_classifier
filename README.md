@@ -14,7 +14,7 @@ Architecture:
 
 The model has fewer than 1.3 billion parameters.
 
-**Model on Hugging Face:** `[ADD MODEL LINK]`
+**Model on Hugging Face:** (https://huggingface.co/rajitha-pillai/swedish-grammer-bert)
 
 ## Results
 
@@ -29,7 +29,6 @@ Evaluation using the supplied evaluate.py script on the provided 120-example tes
 
 Measurements were made on a laptop with an NVIDIA GeForce RTX 5050 Laptop GPU (8 GB VRAM), AMD Ryzen 7 250 processor and 24 GB RAM.
 
-These are local results on the supplied test set. Performance on the assignment's hidden test set may differ.
 
 ## Dataset
 
@@ -45,7 +44,7 @@ The training set contains 478 examples. Each example includes:
 
 Related examples are kept together during validation using GroupShuffleSplit, reducing the risk of data leakage between training and validation.
 
-**Training dataset on Hugging Face:** `[ADD DATASET LINK]`
+**Training dataset on Hugging Face:** (https://huggingface.co/datasets/rajitha-pillai/swedish-grammar-dataset)
 
 The local test labels are used for evaluation only and are not included in the public repository.
 

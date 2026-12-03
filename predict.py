@@ -7,8 +7,18 @@ import numpy as np
 import torch
 import torch.nn as nn
 from transformers import AutoModel, AutoTokenizer
+from huggingface_hub import snapshot_download
 
-MODEL_DIR = Path(__file__).parent / "bert_model"
+MODEL_ID = "rajitha-pillai/swedish-grammer-bert"
+
+MODEL_DIR = Path(
+    snapshot_download(
+        repo_id=MODEL_ID,
+        repo_type="model",
+        local_dir=Path(__file__).parent / "downloaded_model"
+    )
+)
+
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
@@ -47,12 +57,12 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
 
     model = GrammaticalityModel(MODEL_DIR / "encoder")
-    state = torch.load(
-        MODEL_DIR / "model.pt",
-        map_location="cpu",
-        weights_only=True
+    head = torch.load(
+    MODEL_DIR / "regression_head.pt",
+    map_location="cpu",
+    weights_only=True
     )
-    model.load_state_dict(state)
+    model.regressor.load_state_dict(head)
     model.to(DEVICE)
     model.eval()
 
